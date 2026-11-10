@@ -1,6 +1,8 @@
 # This fork: the grammar contract, metadata and runtime repairs
 
-This branch, `contract/v0.27.1`, is Tree-sitter at tag `v0.27.1` plus an opt-in feature: `tree-sitter generate
+Each `contract/vX.Y.Z` branch is Tree-sitter at upstream tag `vX.Y.Z` (the version this branch's workspace
+`Cargo.toml` declares; [Adopted upstream releases](#adopted-upstream-releases) records each one) plus an opt-in
+feature: `tree-sitter generate
 --grammar-contract` also writes `src/grammar-contract.json`, a machine-readable statement of the prepared grammar the
 parser is generated from. The flag itself preserves the other generated artifacts. Separately, the fork corrects
 metadata for start rules and carries the narrowly scoped native recovery repair documented below. Neither
@@ -215,6 +217,65 @@ Not done:
 A published contract format is never changed in place: any change a consumer must know about is a new version of the
 format string. Format 1 was published with the first four commits, format 2 with the sixth, format 3 with the eighth,
 and format 4 with the ninth; a consumer pins the commit whose format it reads.
+
+## Adopted upstream releases
+
+Statements elsewhere in this file that name "upstream 0.27.1" are dated measurements against that release. Commit
+identifiers in the dated records are those of the branch the record was made on; the table below maps them.
+
+### v0.27.2, adopted November 8, 2026, re-qualified November 10, 2026
+
+`contract/v0.27.2` is tag `v0.27.2` plus the same thirteen commits as `contract/v0.27.1`.
+`git range-diff v0.27.1..contract/v0.27.1 v0.27.2..contract/v0.27.2` reports every pair equal:
+
+| # | `contract/v0.27.1` | `contract/v0.27.2` | Subject |
+| ---: | :--- | :--- | :--- |
+| 1 | `c2dc0ab5` | `58ec892a` | refactor(generate): factor out flattening's path enumeration, inlining's walk and supertype subtypes |
+| 2 | `abf795d6` | `d05dcc1f` | feat(generate): write the grammar contract |
+| 3 | `e7e2a0d2` | `7bb59d19` | ci: check the fork's generator, Tree-sitter's suite and acceptance against upstream |
+| 4 | `35eb8692` | `0096cd1a` | docs: record the fork's scope and how it follows upstream releases |
+| 5 | `f8bce8c9` | `2f146e87` | ci: normalize node's process id in acceptance refusals, and show differences |
+| 6 | `5ea8adcc` | `abefe872` | feat(generate)!: contract format 2 |
+| 7 | `c08bc48d` | `40d3b37b` | ci: compare acceptance refusals without backtraces |
+| 8 | `4ae422aa` | `fbc4b90c` | feat(generate)!: contract format 3 |
+| 9 | `a8a8249e` | `778d2781` | feat(generate)!: contract format 4 |
+| 10 | `dfee6f2a` | `52a0851c` | fix(contract): preserve root alias kinds and publish reserved symbol names |
+| 11 | `d0b2ad32` | `08b6de35` | fix(contract): include reference-only kinds and qualify alias controls |
+| 12 | `ee277506` | `3831bd7a` | fix(parser): require internal-token progress during recovery |
+| 13 | `167c2b92` | `30c4d085` | fix(generate): classify root metadata by node identity |
+
+Equal patches can still be wrong on a changed base, so upstream's `v0.27.1..v0.27.2` (29 commits, 42 files) was read
+against the files this series touches:
+
+- **No file is touched by both.** The intersection of upstream's 42 changed files and this series' 18 is empty. In
+  particular `lib/src/parser.c` (the recovery repair), `crates/generate/src/node_types.rs` and everything under
+  `crates/generate/src/prepare_grammar/` are unchanged upstream, so the recovery defect is not fixed upstream and the
+  drift classes listed under "Maintaining the fork" did not arise.
+- **Generator.** Upstream's one generator change is in `build_tables/minimize_parse_table.rs`: two parse states are no
+  longer merged when merging would newly reserve a word that one of them accepts as an identifier. It applies only to a
+  grammar with a `word` token and a non-empty reserved-word set, and changes that grammar's `parser.c`. The contract is
+  written from the prepared grammar, before tables are built, so it cannot change. Acceptance compares the fork with
+  upstream of the same version, so the fork and upstream agree on the new tables.
+- **Runtime.** `ts_node_has_error` now also reports a terminal `ERROR` leaf whose own error cost is zero;
+  `ts_language_symbol_for_name` matches the built-in `ERROR` only on its whole name and no longer reads past a symbol
+  name when the queried string embeds a NUL; reverse cursor traversal no longer stops at a child index congruent to 255
+  modulo 256 and keeps `descendant_index`; byte-based child lookup retains a sibling. None of these is called or mirrored by the recovery
+  repair. The remaining changes are Wasm, web-binding, Windows export and build-system fixes.
+- **CLI.** `tree-sitter test --update` decides whether a parse failed from the tree (`has_error`) rather than from the
+  words `ERROR` and `MISSING` in its printed form.
+
+Checks at `30c4d085`:
+
+- CI run 42496866144 (November 8): all three jobs passed. The suite ran 424 tests with none failing and one ignored
+  doctest (325 CLI, native and corpus tests, 97 generator tests, two tag tests); acceptance against upstream 0.27.2
+  reported 78 identical generations and 12 identical refusals. The 78th grammar is upstream's new
+  `reserved_word_merging` fixture.
+- Locally on macOS ARM64 (November 10): the generator job's four commands (97 generator tests, both Clippy runs, the
+  build without default features), then `cargo xtask generate-fixtures` and `cargo xtask test -- --locked`, with the
+  same 424 passed, none failed, one ignored.
+
+Not done for this adoption: acceptance was not repeated locally (CI's run is the evidence), and Wasm execution, other
+platforms and fuzzing remain unqualified exactly as recorded for v0.27.1.
 
 ## Continuous integration
 
